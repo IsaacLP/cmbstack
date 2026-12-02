@@ -2,7 +2,8 @@
 
 :class:`StackingPipeline` runs the full analysis in one place:
 simulate (or load) a map, detect peaks, extract gnomonic patches, stack them,
-and compute a radial profile. The pipeline stores every intermediate product
+and compute a profile (radial for square patches, across the patch for
+rectangular ones). The pipeline stores every intermediate product
 as an attribute so individual steps can be inspected after the run.
 
 Typical use
@@ -12,7 +13,7 @@ Typical use
 >>> plt.imshow(pipeline.stacked)
 """
 
-from . import maps, stacking
+from . import maps, profiles, stacking
 import numpy as np
 import healpy as hp
 
@@ -44,10 +45,21 @@ class StackingPipeline:
         Set after run(); the extracted patches.
     stacked : numpy.ndarray or None
         Set after run(); the stacked image.
+    profile_type : str or None
+        Set after run() with ``profile=True``: ``"radial"`` for a square
+        stack, ``"transverse"`` for a rectangular one.
     radius : numpy.ndarray or None
-        Set after run(); the radial distances of the profile in arcmin.
+        Set after run() on a square stack; the radii of the radial profile in
+        arcmin. None for a rectangular stack.
+    distance : numpy.ndarray or None
+        Set after run() on a rectangular stack; the distance from the centre
+        along the patch y axis in arcmin, at which the transverse profile is
+        given. None for a square stack.
     profile : numpy.ndarray or None
-        Set after run(); the radial profile of the stacked image.
+        Set after run(); the radial profile of a square stack, or the
+        transverse profile (mean along x as a function of y) of a rectangular
+        one. For an oriented stack with ``psi`` aligning the object with x,
+        the transverse profile is the profile across the object.
     """
 
     def __init__(self, sky_map, nside):
@@ -59,7 +71,9 @@ class StackingPipeline:
         self.weights = None
         self.patches = None
         self.stacked = None
+        self.profile_type = None
         self.radius = None
+        self.distance = None
         self.profile = None
 
 
@@ -100,7 +114,13 @@ class StackingPipeline:
             Patch side length in y in degrees. None (default) gives a square
             patch of side ``size_deg``.
         profile : bool
-            Whether to also compute the radial profile.
+            Whether to also compute a profile of the stack. For a square stack
+            this is the radial profile (:func:`profiles.radial_profile`,
+            stored in ``self.radius`` and ``self.profile``). For a rectangular
+            stack it is the transverse profile, the mean along x as a function
+            of y (:func:`profiles.transverse_profile`, stored in
+            ``self.distance`` and ``self.profile``). ``self.profile_type``
+            says which.
         threshold : float
             Peak-finding threshold in units of the map std.
         n_peaks : int or None
@@ -174,8 +194,18 @@ class StackingPipeline:
         self.stacked, self.counts = stacking.stack_patches(patches, min_count=min_count, return_counts=True,
                                                            weights=self.weights)
 
+        # Clear any profile from an earlier run on this pipeline.
+        self.profile_type = self.radius = self.distance = self.profile = None
         if profile:
-            self.radius, self.profile = stacking.radial_profile(self.stacked,reso_arcmin=reso_arcmin)
+            ny, nx = self.stacked.shape
+            if ny == nx:
+                self.profile_type = "radial"
+                self.radius, self.profile = profiles.radial_profile(self.stacked, reso_arcmin=reso_arcmin)
+            else:
+                # radial_profile would cut the annuli off along the short side.
+                self.profile_type = "transverse"
+                self.distance, self.profile = profiles.transverse_profile(
+                    self.stacked, size_y=ny * reso_arcmin)
 
         return self
 
