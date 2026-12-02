@@ -27,9 +27,16 @@ Changelog
 Unreleased
 ~~~~~~~~~~
 
+**Breaking changes**
+
+- ``radial_profile`` moved from ``stacking`` to the new ``profiles`` module: use ``cmbstack.profiles.radial_profile`` (``stacking.radial_profile`` no longer exists).
+
 **New features**
 
 - Weighted stacking: ``stack_patches`` takes ``weights``, one per patch, and returns the weighted mean at each pixel over the patches with a valid value there. ``StackingPipeline.run`` passes ``weights`` (one per position, requires ``positions``) and stores them in ``pipeline.weights``.
+- ``StackingPipeline.run`` now computes the transverse profile (mean along x as a function of y, in arcmin) when the stack is rectangular, stored in ``pipeline.distance`` and ``pipeline.profile``, instead of a radial profile cut off along the short side. Square stacks still get the radial profile in ``pipeline.radius``. ``pipeline.profile_type`` says which (``"radial"`` or ``"transverse"``).
+- New ``profiles`` module: ``transverse_profile`` and ``longitudinal_profile`` give 1D profiles of square or rectangular stacks (across and along an oriented object), with an optional band around the centre; ``profile_stats`` returns the peak, half width at half maximum, minimum and the scatter far from the centre; ``patch_coords`` gives the pixel-centre coordinates. ``radial_profile`` moved here from ``stacking``. Sizes can be in any unit (degrees, Mpc, ...).
+- New ``plotting`` module: ``plot_stack`` (stack with its physical extent and optional count map, ``transpose=True`` to draw patch x vertically), ``plot_profile`` (with an optional error band), ``plot_positions`` (positions over a Mollweide view, with ``lonlat=True``) and ``plot_zoom`` (several maps in the same gnomonic patch). They return the axes or figure and never call ``plt.show()``.
 
 v0.2.0
 ~~~~~~

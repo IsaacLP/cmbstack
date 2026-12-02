@@ -24,3 +24,19 @@ cmbstack.stacking
    :members:
    :undoc-members:
    :show-inheritance:
+
+cmbstack.profiles
+-----------------
+
+.. automodule:: cmbstack.profiles
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+cmbstack.plotting
+-----------------
+
+.. automodule:: cmbstack.plotting
+   :members:
+   :undoc-members:
+   :show-inheritance:
