@@ -11,7 +11,6 @@ Typical use
 >>> peaks = find_peaks(m, nside, threshold=3.0)      # positions in (lon, lat), degrees
 >>> patches = extract_patches(m, peaks)              # fixed-grid 2D cutouts
 >>> stacked = stack_patches(patches)                 # mean 2D image
->>> r, profile = radial_profile(stacked, reso_arcmin=3.0)
 
 Oriented stacking on a catalogue, streaming the patches so that only one is in
 memory at a time:
@@ -314,56 +313,3 @@ def stack_patches(patches, min_count=1, return_counts=False, weights=None):
     if return_counts:
         return mean_stacked, counts
     return mean_stacked
-
-
-# ---------------------------------------------------------------------------
-# Profile characterisation
-# ---------------------------------------------------------------------------
-def radial_profile(stacked, reso_arcmin=3.0, n_bins=None):
-    """Azimuthally average a stacked patch into a 1D radial profile.
-
-    Collapses the 2D stacked image to value-versus-radius by averaging in
-    concentric annuli about the centre. This 1D profile is the characterisation
-    of the mean peak: a central maximum, and (for CMB temperature) a faint
-    acoustic ring further out.
-
-    Parameters
-    ----------
-    stacked : numpy.ndarray
-        Square 2D stacked patch from :func:`stack_patches`.
-    reso_arcmin : float, optional
-        Pixel size in arcminutes, so the returned radius is in physical angular
-        units. Default 3.0.
-    n_bins : int, optional
-        Number of radial bins. Default is half the patch side length.
-
-    Returns
-    -------
-    radius_arcmin : numpy.ndarray
-        Bin-centre radii in arcminutes.
-    profile : numpy.ndarray
-        Mean value in each annulus.
-    """
-    ny, nx = stacked.shape
-    cy, cx = (ny - 1) / 2.0, (nx - 1) / 2.0
-
-    y, x = np.indices(stacked.shape)
-    r_pix = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
-
-    if n_bins is None:
-        n_bins = nx // 2
-
-    r_max = nx // 2
-    bin_edges = np.linspace(0, r_max, n_bins + 1)
-    bin_centres = 0.5 * (bin_edges[:-1] + bin_edges[1:])
-
-    profile = np.full(n_bins, np.nan)
-    flat_r = r_pix.ravel()
-    flat_v = stacked.ravel()
-    for i in range(n_bins):
-        in_bin = (flat_r >= bin_edges[i]) & (flat_r < bin_edges[i + 1])
-        if np.any(in_bin):
-            profile[i] = np.nanmean(flat_v[in_bin])
-
-    radius_arcmin = bin_centres * reso_arcmin
-    return radius_arcmin, profile
